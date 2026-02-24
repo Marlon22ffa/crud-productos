@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestión de Productos</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; background: #f0f2f5; padding: 30px 20px; }
+  h1 { text-align: center; font-size: 22px; margin-bottom: 24px; color: #333; }
+  .container { max-width: 900px; margin: 0 auto; }
+  .form-card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+  .form-card h2 { font-size: 16px; margin-bottom: 16px; color: #444; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 12px; color: #666; }
+  input[type="text"], input[type="number"], textarea { padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; font-family: Arial, sans-serif; outline: none; }
+  input:focus, textarea:focus { border-color: #4a90e2; }
+  input.error, textarea.error { border-color: #e74c3c; }
+  .error-msg { font-size: 11px; color: #e74c3c; display: none; }
+  .error-msg.show { display: block; }
+  textarea { resize: none; height: 60px; }
+  .checkbox-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 13px; color: #555; cursor: pointer; }
+  .btn-row { display: flex; gap: 8px; }
+  button { padding: 9px 20px; border: none; border-radius: 6px; font-size: 13px; cursor: pointer; }
+  .btn-save { background: #4a90e2; color: #fff; }
+  .btn-save:hover { background: #357abd; }
+  .btn-cancel { background: #eee; color: #555; display: none; }
+  .btn-cancel.show { display: block; }
+  .btn-cancel:hover { background: #ddd; }
+  .table-card { background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); overflow: hidden; }
+  .table-card h2 { font-size: 15px; padding: 16px 20px; border-bottom: 1px solid #eee; color: #444; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #f8f8f8; font-size: 12px; color: #888; text-align: left; padding: 10px 14px; border-bottom: 1px solid #eee; }
+  td { padding: 11px 14px; font-size: 13px; color: #444; border-bottom: 1px solid #f0f0f0; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #fafbfc; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+  .badge-yes { background: #e6f9ee; color: #27ae60; }
+  .badge-no  { background: #fdecea; color: #e74c3c; }
+  .btn-edit   { background: #fff3e0; color: #e67e22; border: 1px solid #f0c080; padding: 5px 10px; font-size: 12px; border-radius: 5px; }
+  .btn-delete { background: #fdecea; color: #e74c3c; border: 1px solid #f0a0a0; padding: 5px 10px; font-size: 12px; border-radius: 5px; margin-left: 6px; }
+  .btn-edit:hover   { background: #ffe0b2; }
+  .btn-delete:hover { background: #fbd0cc; }
+  .empty { text-align: center; padding: 40px; color: #aaa; font-size: 13px; display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Gestión de Productos</h1>
+
+  <div class="form-card">
+    <h2 id="formTitle">Agregar Producto</h2>
+    <div class="form-row">
+      <div class="form-group full">
+        <label>Nombre</label>
+        <input type="text" id="fNombre" placeholder="Nombre del producto">
+        <span class="error-msg" id="errNombre">El nombre es obligatorio.</span>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Precio ($)</label>
+        <input type="number" id="fPrecio" placeholder="0.00" min="0" step="0.01">
+        <span class="error-msg" id="errPrecio">Ingresa un precio válido.</span>
+      </div>
+      <div class="form-group">
+        <label>Stock</label>
+        <input type="number" id="fStock" placeholder="0" min="0">
+        <span class="error-msg" id="errStock">Ingresa un stock válido.</span>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group full">
+        <label>Descripción</label>
+        <textarea id="fDesc" placeholder="Descripción breve..."></textarea>
+      </div>
+    </div>
+    <label class="checkbox-row">
+      <input type="checkbox" id="fDisp" checked> Disponible
+    </label>
+    <div class="btn-row">
+      <button class="btn-save" onclick="guardarProducto()">Guardar</button>
+      <button class="btn-cancel" id="btnCancelar" onclick="cancelarEdicion()">Cancelar</button>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <h2 id="tableTitle">Lista de Productos (0)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Nombre</th><th>Descripción</th><th>Precio</th><th>Stock</th><th>Disponible</th><th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tablaBody"></tbody>
+    </table>
+    <div class="empty" id="emptyState">No hay productos registrados.</div>
+  </div>
+</div>
+
+<script>
+  let productos = [
+    { id: 1, nombre: 'Laptop Dell',      descripcion: 'Intel i7, 16GB RAM',    precio: 1200, stock: 5,  disponible: true  },
+    { id: 2, nombre: 'Mouse Logitech',   descripcion: 'Inalámbrico ergonómico', precio: 45,   stock: 15, disponible: true  },
+    { id: 3, nombre: 'Teclado Mecánico', descripcion: 'Switches azules RGB',    precio: 90,   stock: 0,  disponible: false },
+  ];
+  let nextId = 4;
+  let editingId = null;
+
+  function render() {
+    const tbody = document.getElementById('tablaBody');
+    const empty = document.getElementById('emptyState');
+    tbody.innerHTML = '';
+    empty.style.display = productos.length === 0 ? 'block' : 'none';
+    document.getElementById('tableTitle').textContent = 'Lista de Productos (' + productos.length + ')';
+    productos.forEach(p => {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + p.id + '</td>' +
+        '<td>' + esc(p.nombre) + '</td>' +
+        '<td>' + esc(p.descripcion) + '</td>' +
+        '<td>$' + parseFloat(p.precio).toFixed(2) + '</td>' +
+        '<td>' + p.stock + '</td>' +
+        '<td><span class="badge ' + (p.disponible ? 'badge-yes' : 'badge-no') + '">' + (p.disponible ? 'Sí' : 'No') + '</span></td>' +
+        '<td><button class="btn-edit" onclick="editarProducto(' + p.id + ')">Editar</button>' +
+        '<button class="btn-delete" onclick="eliminarProducto(' + p.id + ')">Eliminar</button></td>';
+      tbody.appendChild(tr);
+    });
+  }
+
+  function guardarProducto() {
+    if (!validate()) return;
+    const nombre     = document.getElementById('fNombre').value.trim();
+    const precio     = parseFloat(document.getElementById('fPrecio').value);
+    const stock      = parseInt(document.getElementById('fStock').value);
+    const desc       = document.getElementById('fDesc').value.trim();
+    const disponible = document.getElementById('fDisp').checked;
+    if (editingId !== null) {
+      const idx = productos.findIndex(p => p.id === editingId);
+      if (idx !== -1) productos[idx] = { id: editingId, nombre, descripcion: desc, precio, stock, disponible };
+      cancelarEdicion();
+      alert('Producto actualizado.');
+    } else {
+      productos.push({ id: nextId++, nombre, descripcion: desc, precio, stock, disponible });
+      alert('Producto agregado exitosamente.');
+    }
+    limpiarForm(); render();
+  }
+
+  function editarProducto(id) {
+    const p = productos.find(x => x.id === id);
+    if (!p) return;
+    editingId = id;
+    document.getElementById('fNombre').value = p.nombre;
+    document.getElementById('fPrecio').value = p.precio;
+    document.getElementById('fStock').value  = p.stock;
+    document.getElementById('fDesc').value   = p.descripcion;
+    document.getElementById('fDisp').checked = p.disponible;
+    document.getElementById('formTitle').textContent = 'Editar Producto';
+    document.getElementById('btnCancelar').classList.add('show');
+    clearErrors();
+  }
+
+  function cancelarEdicion() {
+    editingId = null; limpiarForm();
+    document.getElementById('formTitle').textContent = 'Agregar Producto';
+    document.getElementById('btnCancelar').classList.remove('show');
+  }
+
+  function eliminarProducto(id) {
+    if (!confirm('¿Eliminar este producto?')) return;
+    productos = productos.filter(p => p.id !== id);
+    if (editingId === id) cancelarEdicion();
+    render();
+  }
+
+  function validate() {
+    let ok = true; clearErrors();
+    if (!document.getElementById('fNombre').value.trim()) { setError('fNombre','errNombre'); ok = false; }
+    if (isNaN(parseFloat(document.getElementById('fPrecio').value)) || parseFloat(document.getElementById('fPrecio').value) < 0) { setError('fPrecio','errPrecio'); ok = false; }
+    if (isNaN(parseInt(document.getElementById('fStock').value)) || parseInt(document.getElementById('fStock').value) < 0) { setError('fStock','errStock'); ok = false; }
+    return ok;
+  }
+
+  function setError(inputId, msgId) {
+    document.getElementById(inputId).classList.add('error');
+    document.getElementById(msgId).classList.add('show');
+  }
+
+  function clearErrors() {
+    ['fNombre','fPrecio','fStock'].forEach(id => document.getElementById(id).classList.remove('error'));
+    ['errNombre','errPrecio','errStock'].forEach(id => document.getElementById(id).classList.remove('show'));
+  }
+
+  function limpiarForm() {
+    ['fNombre','fPrecio','fStock','fDesc'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('fDisp').checked = true; clearErrors();
+  }
+
+  function esc(str) { return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  render();
+</script>
+</body>
+</html>
